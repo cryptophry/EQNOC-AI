@@ -16,6 +16,7 @@ import { vectorConfigured } from '../lib/vectorStore.js';
 import { retrieveLibraryContext } from '../lib/retrieve.js';
 import { CHAT_TOOLS } from '../lib/chatTools.js';
 import { sanitizeMessages } from '../lib/sanitizeMessages.js';
+import { modelRoute, textModel, visionModel } from '../lib/modelRoute.js';
 
 function lastUserText(messages) {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -30,8 +31,6 @@ function lastUserText(messages) {
 }
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_MODEL = 'x-ai/grok-4.6';
-const DEFAULT_VISION_MODEL = 'x-ai/grok-4.6';
 
 function hasImageContent(messages) {
   return Array.isArray(messages) && messages.some(
@@ -83,15 +82,18 @@ function asText(value) {
 
 export default async function handler(req, res) {
   const apiKey = process.env.OPENROUTER_API_KEY;
-  const textModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL;
-  const visionModel = process.env.OPENROUTER_VISION_MODEL || DEFAULT_VISION_MODEL;
+  const chatModel = textModel();
+  const imageModel = visionModel();
 
   if (req.method === 'GET') {
+    const route = modelRoute(chatModel);
     res.status(200).json({
       ok: true,
       configured: !!apiKey,
       authRequired: true,
       rag: vectorConfigured(),
+      model: route.model,
+      fallback: route.models ? route.models[0] : null,
     });
     return;
   }
@@ -151,13 +153,14 @@ export default async function handler(req, res) {
   let logged = false;
   const toolRound = toolRoundCount(messagesIn);
   const capped = toolRound >= MAX_TOOL_ROUNDS;
+  let requestedModel = chatModel;
 
   const logTiming = () => {
     if (logged) return;
     logged = true;
     const ttft = ttftMs == null ? 'none' : `${ttftMs}ms`;
     console.log(
-      `[ai] retrieval=${retrievalMs}ms ${retrievalStatus} ttft=${ttft} toolRound=${toolRound}${capped ? ' capped' : ''} total=${Date.now() - started}ms`
+      `[ai] retrieval=${retrievalMs}ms ${retrievalStatus} ttft=${ttft} toolRound=${toolRound}${capped ? ' capped' : ''} total=${Date.now() - started}ms model=${requestedModel}`
     );
   };
 
@@ -226,11 +229,12 @@ export default async function handler(req, res) {
       return;
     }
 
-    const model = hasImageContent(messagesIn) ? visionModel : textModel;
+    requestedModel = hasImageContent(messagesIn) ? imageModel : chatModel;
     const requested = typeof body.max_tokens === 'number' ? body.max_tokens : DEFAULT_OUTPUT_TOKENS;
 
+    // Neon accepts max_tokens, tools, temperature, image_url parts, and stream.
     const payload = {
-      model,
+      ...modelRoute(requestedModel),
       messages,
       stream: streaming,
       max_tokens: Math.max(1, Math.min(MAX_OUTPUT_TOKENS, requested)),
