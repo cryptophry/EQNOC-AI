@@ -11,8 +11,9 @@ AI calls are routed through **OpenRouter** via serverless functions so the API k
 | `OPENROUTER_API_KEY` | Yes | OpenRouter API key (server-side only) |
 | `APP_PASSWORD` | Yes | Shared login password, verified server-side |
 | `AUTH_SECRET` | Yes in production | HMAC secret for signing session cookies. Generate with `openssl rand -hex 32`. Locally falls back to `APP_PASSWORD` if unset. |
-| `OPENROUTER_MODEL` | No | Text model for ordinary chat. Defaults to `x-ai/grok-4.6`. |
-| `OPENROUTER_VISION_MODEL` | No | Model used when a turn includes an image, and for ingestion OCR. Defaults to `x-ai/grok-4.6`. Set a cheaper vision model (e.g. `anthropic/claude-haiku-4.5`) to split spend. |
+| `OPENROUTER_MODEL` | No | Text model for ordinary chat. Defaults to `google/gemini-4-neon`. |
+| `OPENROUTER_VISION_MODEL` | No | Model used when a turn includes an image, and for ingestion OCR. Defaults to `google/gemini-4-neon`. |
+| `OPENROUTER_FALLBACK_MODEL` | No | OpenRouter fallback if the selected model errors. Defaults to `x-ai/grok-4.6`. Set to `off` to disable. |
 | `UPSTASH_VECTOR_REST_URL` | No | Upstash Vector REST URL. Required for manuals, guides, and reference-image RAG. Without it those features return 503 and chat still works. |
 | `UPSTASH_VECTOR_REST_TOKEN` | No | Upstash Vector REST token (pair with the URL). |
 
